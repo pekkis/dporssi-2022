@@ -23,6 +23,8 @@ Made by the maintainer on 2026-10-25:
    [Focal points](#focal-points)).
 3. **English names everywhere:** collections and fields in English, like the code. Directus
    can show Finnish labels in its editor where wanted.
+4. **The old Contentful guestbook stays as a backup** of the Firestore guestbook until the
+   guestbook works again; it isn't migrated to Directus.
 
 ## Where we are
 
@@ -32,20 +34,20 @@ resized and cropped by Contentful's image API (`ContentfulImage`, with `f=face`)
 
 What the space holds (counted 2026-10-25):
 
-| Contentful type                                    |         Items | Used by the site | Notes                                                                                     |
-| -------------------------------------------------- | ------------: | ---------------- | ----------------------------------------------------------------------------------------- |
-| `Dictator`                                         |           103 | yes              | name, slug, sortName, aka[], titles[], synopsis, story (Markdown), ranking, links, images |
-| `Country`                                          |            78 | yes              | → `Continent`                                                                             |
-| `Continent`                                        |             7 | yes              |                                                                                           |
-| `DateRange`                                        |           213 | yes              | a dictator's reigns (many) and lifespan (one): start, end, explanation, unreliable        |
-| `TaxonomyTerm`                                     |            42 | yes              | the classification; → `TagCategory`                                                       |
-| `TagCategory`                                      |             4 | yes              | name, weight                                                                              |
-| `Propaganda`                                       |           132 | yes              | the fake news: title, slug, date, description, article (Markdown), image                  |
-| `Tube`                                             |             8 | yes              | the propaganda tube's videos (YouTube ids)                                                |
-| `Asset`                                            |           285 | partly           | images; some belong to pekkis.eu's old blog                                               |
-| `BlogPost`, `ImageReference`                       |        10, 12 | **no**           | pekkis.eu's old blog, already in Directus. Not migrated.                                  |
-| `Guestbook`                                        |           586 | **no**           | the guestbook before Firestore. Archive, don't migrate (see the end).                     |
-| `Ranking`, `Answer`, `Question`, `Identity`, `Tag` | 1, 0, 0, 0, 0 | **no**           | leftovers. Not migrated.                                                                  |
+| Contentful type                                    |         Items | Used by the site | Notes                                                                                                     |
+| -------------------------------------------------- | ------------: | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `Dictator`                                         |           103 | yes              | name, slug, sortName, aka[], titles[], synopsis, story (Markdown), ranking, links, images                 |
+| `Country`                                          |            78 | yes              | → `Continent`                                                                                             |
+| `Continent`                                        |             7 | yes              |                                                                                                           |
+| `DateRange`                                        |           213 | yes              | a dictator's reigns (many) and lifespan (one): start, end, explanation, unreliable                        |
+| `TaxonomyTerm`                                     |            42 | yes              | the classification; → `TagCategory`                                                                       |
+| `TagCategory`                                      |             4 | yes              | name, weight                                                                                              |
+| `Propaganda`                                       |           132 | yes              | the fake news: title, slug, date, description, article (Markdown), image                                  |
+| `Tube`                                             |             8 | yes              | the propaganda tube's videos (YouTube ids)                                                                |
+| `Asset`                                            |           285 | partly           | images; some belong to pekkis.eu's old blog                                                               |
+| `BlogPost`, `ImageReference`                       |        10, 12 | **no**           | pekkis.eu's old blog, already in Directus. Not migrated.                                                  |
+| `Guestbook`                                        |           586 | **no**           | already migrated to Firestore; this copy is the **backup** until the guestbook works again. Not migrated. |
+| `Ranking`, `Answer`, `Question`, `Identity`, `Tag` | 1, 0, 0, 0, 0 | **no**           | leftovers. Not migrated.                                                                                  |
 
 ## Target
 
@@ -177,8 +179,10 @@ The new Directus database and its uploads need the nightly backup the other site
 ## Later: user data (Firebase)
 
 Logins (Google via Firebase Auth), users' own rankings (`users` in Firestore) and the
-guestbook (`guestbook`, plus the 586 older entries still in Contentful) are a separate
-project. The Firebase service account key is currently revoked, so these features don't
+guestbook (`guestbook` in Firestore) are a separate project. The guestbook's 586 entries were
+migrated from Contentful to Firestore earlier; the Contentful copy is kept as a backup until
+the guestbook works again (decided 2026-10-25), so the space's archive export in step 8 must
+include it. The Firebase service account key is currently revoked, so these features don't
 work at the moment anyway. Options to decide between later:
 
 - **Keep Firebase** for auth and data: new key, nothing else changes. Not self-hosted.
@@ -191,5 +195,3 @@ work at the moment anyway. Options to decide between later:
 ## Open questions
 
 1. The Directus host name (`cms.diktaattoriporssi.com`?).
-2. The old Contentful guestbook (586 entries): migrate it with the Firestore one later, or
-   only archive the export?
