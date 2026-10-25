@@ -12,6 +12,18 @@ keeps working.
 **Out of scope here:** user data in Firebase (logins, own rankings, the guestbook). That is a
 separate decision, sketched at the end.
 
+## Decisions
+
+Made by the maintainer on 2026-10-25:
+
+1. **Its own Directus instance.** One Directus instance is one project (one database, one
+   schema, shared users and files); that's how Directus is meant to be run. The two sites then
+   upgrade, fail and get backed up independently.
+2. **Focal points come from a script** that can be run again at any time (see
+   [Focal points](#focal-points)).
+3. **English names everywhere:** collections and fields in English, like the code. Directus
+   can show Finnish labels in its editor where wanted.
+
 ## Where we are
 
 The site (Next.js App Router) reads Contentful's GraphQL API in 18 queries, all in
@@ -46,12 +58,10 @@ Directus (content, files)  ──REST──▶  Next.js server components  ─�
    Flow on publish ──webhook──▶ /api/revalidate (on-demand revalidation)
 ```
 
-- **Directus** holds the content and the original images. **Open:** its own instance
-  (`cms.diktaattoriporssi.com`, its own Postgres) or collections in the existing
-  `cms.pekkis.eu`. _Recommendation: its own instance._ The two sites then upgrade, fail and get
-  backed up independently, and their permissions can't get mixed up. It costs one more set of
-  containers, which the server can easily carry. It's Directus 12 Core either way: this site
-  needs no licensed features (no SSO, no custom permission rules).
+- **Directus**, its own instance, holds the content and the original images: Directus 12,
+  Postgres 18 and Redis 8 in containers, like cms.pekkis.eu. **Open:** the host name
+  (`cms.diktaattoriporssi.com`?). Directus 12 Core is enough: this site needs no licensed
+  features (no SSO, no custom permission rules).
 - **The site reads Directus over REST with `@directus/sdk`** (typed, the same as pekkis.eu).
   The 18 GraphQL queries become a typed data layer, `src/services/content.ts`, so the pages
   stop knowing where content comes from. That also makes the swap one module, not 18 queries.
@@ -63,7 +73,7 @@ Directus (content, files)  ──REST──▶  Next.js server components  ─�
 
 ## Content model in Directus
 
-Collections in snake_case; every item keeps its Contentful id in `legacy_contentful_id` (for
+Collections and fields in English, snake_case; every item keeps its Contentful id in `legacy_contentful_id` (for
 the migration's idempotency and any later lookups). The existing `legacyId`/`legacyUuid`
 (from the even older site) carry over as they are.
 
@@ -105,14 +115,29 @@ So:
    none. Output AVIF/WebP by the browser's `Accept`.
 3. **imgproxy's allowlist** (`IMGPROXY_ALLOWED_SOURCES`) gets the Directus host. It currently
    allows only `https://cms.pekkis.eu/`.
-4. **Focal points for the 103 portraits:** the migration sets them once with a face detector
-   run locally (not at request time: e.g. OpenCV or a face-api model in a one-off script),
-   and the maintainer reviews them in Directus. Faces Contentful finds today can't be
-   exported, so this replaces them. **Open:** script, or set the 103 by hand (≈ half an hour
-   in Directus's editor)?
+4. **Focal points for the portraits come from a script** (below). Faces Contentful finds
+   today can't be exported, so this replaces them.
 
 `ContentfulImage` becomes an `Image` component taking a Directus file and a size; callers
 keep their `config` (width, aspect ratio).
+
+### Focal points
+
+`scripts/focal-points.ts`, run by hand whenever needed (after the migration, after adding
+dictators, after replacing a portrait):
+
+- **Finds faces locally** with a face detection model in Node (not at request time, no
+  external service), and writes the face's centre as the image's focal point in Directus.
+- **Never overwrites a person's choice:** by default it only sets images that have no focal
+  point yet, so points adjusted by hand in Directus stay. `--force` recomputes them all;
+  `--dictator <slug>` handles one dictator; `--dry-run` only reports.
+- **Covers the dictators' images** (the primary portrait and the wallpaper image); propaganda
+  images can be added with a flag later.
+- **Reports** what it set, and the images where it found no face or several (those get
+  smart gravity until someone sets a point by hand).
+- **Reaches Directus with a token** of a dedicated user that may only update
+  `directus_files`, kept in `.env` (`DIRECTUS_FOCAL_POINTS_TOKEN`), never in git.
+- Changed images' pages are revalidated through the same `/api/revalidate` as content edits.
 
 ## Steps
 
@@ -130,8 +155,8 @@ Each step is its own PR on top of `revive`/`main`, and the site keeps working af
    - creates or updates items by `legacy_contentful_id`, relations after all items exist;
    - reports counts per collection and anything it couldn't map.
      Run against a local Directus first, compare counts and spot-check pages.
-4. **Focal points** for the portraits (script and/or by hand), then the imgproxy URL builder
-   and the `Image` component. Verified with screenshots: crops may move slightly, which is
+4. **Focal points** for the portraits (`scripts/focal-points.ts`), then the imgproxy URL
+   builder and the `Image` component. Verified with screenshots: crops may move slightly, which is
    the one expected visual difference.
 5. **Swap the data layer to Directus** (`@directus/sdk`). The pages don't change. Screenshot
    comparison against the Contentful version; every URL in the old sitemap must answer 200.
@@ -165,10 +190,6 @@ work at the moment anyway. Options to decide between later:
 
 ## Open questions
 
-1. Its own Directus instance (recommended) or collections in `cms.pekkis.eu`? If its own: the
-   host name (`cms.diktaattoriporssi.com`?).
-2. Focal points: detection script, by hand, or a script plus review?
-3. Content editing in English or Finnish field names in Directus? (The plan uses English,
-   like the code; Directus can show Finnish labels.)
-4. The old Contentful guestbook (586 entries): migrate it with the Firestore one later, or
+1. The Directus host name (`cms.diktaattoriporssi.com`?).
+2. The old Contentful guestbook (586 entries): migrate it with the Firestore one later, or
    only archive the export?
