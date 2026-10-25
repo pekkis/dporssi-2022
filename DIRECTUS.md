@@ -69,6 +69,11 @@ Directus (content, files)  ──REST──▶  Next.js server components  ─�
   columns, so the data stays reachable with plain SQL and `pg_dump`. Directus 12 Core is enough: this site needs no licensed
   features (no SSO, no custom permission rules).
 - **The site reads Directus over REST with `@directus/sdk`** (typed, the same as pekkis.eu).
+  Why not GraphQL (2026-10-25): the queries are rewritten either way (Contentful's and
+  Directus's GraphQL schemas differ); the SDK infers result types from the schema and the
+  requested `fields`, with no code generation; REST reads are `GET`s, which Next's data cache
+  stores and tags for `revalidateTag` (GraphQL `POST`s aren't cached); and REST is Directus's
+  primary interface.
   The 18 GraphQL queries become a typed data layer, `src/services/content.ts`, so the pages
   stop knowing where content comes from. That also makes the swap one module, not 18 queries.
 - **Images through imgproxy** (see below).
