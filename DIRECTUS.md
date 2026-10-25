@@ -9,8 +9,8 @@ Move Diktaattoripörssi's content out of Contentful into a self-hosted Directus,
 images through our own imgproxy. Nothing on the site should change visibly, and every URL
 keeps working.
 
-**Out of scope here:** user data in Firebase (logins, own rankings, the guestbook). That is a
-separate decision, sketched at the end.
+**Out of scope here:** user data, which stays in Firebase, and the guestbook, which follows in
+phase 2 (see the end).
 
 ## Decisions
 
@@ -25,6 +25,9 @@ Made by the maintainer on 2026-10-25:
    can show Finnish labels in its editor where wanted.
 4. **The old Contentful guestbook stays as a backup** of the Firestore guestbook until the
    guestbook works again; it isn't migrated to Directus.
+5. **Host name: `cms.diktaattoriporssi.com`.**
+6. **No user data on our server:** logins and users' own rankings stay in Firebase. The
+   guestbook (public posts under a pen name, no accounts) moves to Directus in phase 2.
 
 ## Where we are
 
@@ -61,8 +64,9 @@ Directus (content, files)  ──REST──▶  Next.js server components  ─�
 ```
 
 - **Directus**, its own instance, holds the content and the original images: Directus 12,
-  Postgres 18 and Redis 8 in containers, like cms.pekkis.eu. **Open:** the host name
-  (`cms.diktaattoriporssi.com`?). Directus 12 Core is enough: this site needs no licensed
+  Postgres 18 and Redis 8 in containers, like cms.pekkis.eu, at `cms.diktaattoriporssi.com`.
+  Directus is database-first: collections are ordinary Postgres tables and fields are
+  columns, so the data stays reachable with plain SQL and `pg_dump`. Directus 12 Core is enough: this site needs no licensed
   features (no SSO, no custom permission rules).
 - **The site reads Directus over REST with `@directus/sdk`** (typed, the same as pekkis.eu).
   The 18 GraphQL queries become a typed data layer, `src/services/content.ts`, so the pages
@@ -176,22 +180,20 @@ The new Directus database and its uploads need the nightly backup the other site
 `pg_dump` and the uploads folder). Today Contentful is the backup; after the cutover, ours is.
 **This has to be in place before step 7.**
 
-## Later: user data (Firebase)
+## Phase 2: the guestbook; users stay in Firebase
 
-Logins (Google via Firebase Auth), users' own rankings (`users` in Firestore) and the
-guestbook (`guestbook` in Firestore) are a separate project. The guestbook's 586 entries were
-migrated from Contentful to Firestore earlier; the Contentful copy is kept as a backup until
-the guestbook works again (decided 2026-10-25), so the space's archive export in step 8 must
-include it. The Firebase service account key is currently revoked, so these features don't
-work at the moment anyway. Options to decide between later:
+Decided 2026-10-25: **no user data on our server.**
 
-- **Keep Firebase** for auth and data: new key, nothing else changes. Not self-hosted.
-- **Move the data to Directus** (rankings, guestbook as collections), with login through the
-  site's own OAuth (e.g. Auth.js with Google) and the site writing to Directus with a
-  server-side token. Directus's own SSO isn't an option: it's a licensed feature in Directus 12.
-- Either way, the guestbook needs working bot protection before it reopens (it's closed now,
-  in the form and in the API).
+- **Logins stay in Firebase Auth** (Google), and so do **users' own rankings** (`users` in
+  Firestore, keyed by email address: user data). The Firebase service account key is
+  currently revoked; it needs a new one for logins and own rankings to work again.
+- **The guestbook moves to Directus** in phase 2: a `guestbook` collection (author, text,
+  date, reply), a one-off copy from Firestore, and the site writing new posts server-side
+  with a create-only token. Posts are public texts under a pen name, with no accounts or
+  emails, so they're content, not user data. The chairman's reply is edited in Directus.
+- **Before it reopens,** the guestbook needs working bot protection (it's closed now, in the
+  form and in the API), and the Contentful backup of the old entries can go only after that.
 
 ## Open questions
 
-1. The Directus host name (`cms.diktaattoriporssi.com`?).
+None at the moment.
