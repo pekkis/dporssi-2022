@@ -7,14 +7,15 @@ import { Box } from "@/components/ui";
 import { sprinkles } from "@/styles/sprinkles.css";
 import Paginator from "@/components/Paginator";
 import DictatorList from "@/components/dictator/DictatorList";
-import { Dictator } from "@/types";
 import SectionHeading from "@/components/SectionHeading";
 import InternalLink from "@/components/InternalLink";
 import { Locale, url } from "@/services/url";
-import { gql } from "graphql-request";
-import { graphQLClient } from "@/services/graphql";
 import ContentBox from "@/components/layout/ContentBox";
 import { pageParam } from "@/services/params";
+import {
+  getRankedDictatorCount,
+  getRankedDictatorsPage
+} from "@/services/content";
 
 const postsPerPage = 10;
 
@@ -27,83 +28,18 @@ const getPage = cache(async (page: string) => {
     return undefined;
   }
 
-  const query = gql`
-    query DictatorIndexPage($locale: String!, $skip: Int!) {
-      dictatorCollection(
-        locale: $locale
-        limit: 10
-        skip: $skip
-        where: { canonicalRanking_exists: true }
-        order: [canonicalRanking_ASC]
-      ) {
-        total
-        items {
-          sys {
-            id
-          }
-          canonicalRanking
-          slug
-          name
-          country {
-            name
-            slug
-            continent {
-              name
-              slug
-            }
-          }
-          synopsis
-          reignsCollection {
-            items {
-              start
-              end
-            }
-          }
-          primaryImage {
-            url
-            width
-            height
-            title
-            description
-          }
-        }
-      }
-    }
-  `;
+  const res = await getRankedDictatorsPage(currentPage, postsPerPage);
 
-  const res = await graphQLClient.request<{
-    dictatorCollection: { total: number; items: Dictator[] };
-  }>(query, { locale: "fi", skip: (currentPage - 1) * postsPerPage });
-
-  const numPages = Math.ceil(res.dictatorCollection.total / postsPerPage);
+  const numPages = Math.ceil(res.total / postsPerPage);
   if (numPages < currentPage) {
     return undefined;
   }
 
-  return { dictators: res.dictatorCollection.items, currentPage, numPages };
+  return { dictators: res.items, currentPage, numPages };
 });
 
 export async function generateStaticParams(): Promise<Params[]> {
-  const query = gql`
-    query DictatorPaths($locale: String!) {
-      dictatorCollection(
-        locale: $locale
-        where: { canonicalRanking_exists: true }
-      ) {
-        items {
-          slug
-        }
-      }
-    }
-  `;
-
-  const res = await graphQLClient.request<{
-    dictatorCollection: { items: { slug: string }[] };
-  }>(query, { locale: "fi" });
-
-  const numPages = Math.ceil(
-    res.dictatorCollection.items.length / postsPerPage
-  );
+  const numPages = Math.ceil((await getRankedDictatorCount()) / postsPerPage);
   return range(1, numPages + 1).map((p) => ({ page: String(p) }));
 }
 

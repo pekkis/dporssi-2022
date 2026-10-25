@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { pageMetadata } from "@/services/metadata";
-import { gql } from "graphql-request";
-import { graphQLClient } from "@/services/graphql";
 import PropagandaFull from "@/components/PropagandaFull";
 import { FakeNewsItem } from "@/types";
 import defaultImage from "@/data/propaganda/mao-propaganda-2020.jpg";
 import { createDate } from "@/services/date";
 import ContentBox from "@/components/layout/ContentBox";
+import { getFakeNewsItem, getFakeNewsParams } from "@/services/content";
 
 type Params = {
   slug: string;
@@ -42,74 +41,12 @@ const validate = (
 };
 
 const getItem = cache(
-  async (params: Params): Promise<FakeNewsItem | undefined> => {
-    const query = gql`
-      query PropagandaItemPage($locale: String!, $slug: String!) {
-        propagandaCollection(
-          locale: $locale
-          where: { slug: $slug }
-          limit: 1
-        ) {
-          items {
-            title
-            slug
-            description
-            article
-            date
-            image {
-              title
-              fileName
-              size
-              contentType
-              url
-              width
-              height
-              linkedFrom {
-                dictatorCollection {
-                  items {
-                    name
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    `;
-
-    const res = await graphQLClient.request<{
-      propagandaCollection: { items: FakeNewsItem[] };
-    }>(query, { locale: process.env.NEXT_PUBLIC_LOCALE, slug: params.slug });
-
-    return validate(res.propagandaCollection.items[0], params);
-  }
+  async (params: Params): Promise<FakeNewsItem | undefined> =>
+    validate(await getFakeNewsItem(params.slug), params)
 );
 
 export async function generateStaticParams(): Promise<Params[]> {
-  const query = gql`
-    query PropagandaStaticPaths($locale: String!) {
-      propagandaCollection(locale: $locale, order: [date_DESC], limit: 5) {
-        items {
-          slug
-          date
-        }
-      }
-    }
-  `;
-
-  const res = await graphQLClient.request<{
-    propagandaCollection: { items: Pick<FakeNewsItem, "date" | "slug">[] };
-  }>(query, { locale: process.env.NEXT_PUBLIC_LOCALE });
-
-  return res.propagandaCollection.items.map((p) => {
-    const date = createDate(p.date);
-    return {
-      year: date.toFormat("yyyy"),
-      month: date.toFormat("LL"),
-      day: date.toFormat("dd"),
-      slug: p.slug
-    };
-  });
+  return getFakeNewsParams();
 }
 
 export async function generateMetadata({

@@ -6,10 +6,9 @@ import * as styles from "@/styles/pages/luokittelu.css";
 import { groupBy, toPairs } from "ramda";
 import Category from "@/components/taxonomy/Category";
 import SectionHeading from "@/components/SectionHeading";
-import { gql } from "graphql-request";
-import { graphQLClient } from "@/services/graphql";
 import { TaxonomyTerm } from "@/types";
 import ContentBox from "@/components/layout/ContentBox";
+import { getTaxonomyTerms } from "@/services/content";
 
 // Regenerated every 12 hours, as before.
 export const revalidate = 43200;
@@ -22,33 +21,9 @@ export const metadata: Metadata = pageMetadata({
 const groupByCategoryName = groupBy<TaxonomyTerm>((tag) => tag.category.name);
 
 export default async function ClassificationIndexPage() {
-  const query = gql`
-    query ClassificationIndex($locale: String!) {
-      taxonomyTermCollection(locale: $locale, order: [name_ASC]) {
-        items {
-          sys {
-            id
-          }
-          slug
-          name
-          description
-          wikipedia
-          category {
-            name
-            weight
-          }
-        }
-      }
-    }
-  `;
+  const taxonomies = await getTaxonomyTerms();
 
-  const res = await graphQLClient.request<{
-    taxonomyTermCollection: { items: TaxonomyTerm[] };
-  }>(query, { locale: "fi" });
-
-  const groupedTaxonomies = toPairs(
-    groupByCategoryName(res.taxonomyTermCollection.items)
-  );
+  const groupedTaxonomies = toPairs(groupByCategoryName(taxonomies));
 
   return (
     <ContentBox>

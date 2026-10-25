@@ -1,8 +1,6 @@
 import type { MetadataRoute } from "next";
-import { gql } from "graphql-request";
 import { range, uniq } from "ramda";
 import config from "@/services/config";
-import { graphQLClient } from "@/services/graphql";
 import { Locale, url } from "@/services/url";
 import type {
   Continent,
@@ -11,6 +9,7 @@ import type {
   FakeNewsItem,
   TaxonomyTerm
 } from "@/types";
+import { getSitemapContent } from "@/services/content";
 
 // Built on every request, as before.
 export const dynamic = "force-dynamic";
@@ -27,55 +26,20 @@ const staticPages = [
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const query = gql`
-    query SitemapStuff($locale: String!) {
-      dictatorCollection(locale: $locale, limit: 150) {
-        items {
-          slug
-          canonicalRanking
-        }
-      }
-      countryCollection(locale: $locale, limit: 150) {
-        items {
-          slug
-          continent {
-            slug
-          }
-        }
-      }
-      propagandaCollection(locale: $locale, limit: 300) {
-        items {
-          date
-          slug
-        }
-      }
-      taxonomyTermCollection {
-        items {
-          slug
-        }
-      }
-    }
-  `;
+  const content = await getSitemapContent();
 
-  const ret = await graphQLClient.request<{
-    dictatorCollection: { items: Dictator[] };
-    countryCollection: { items: Country[] };
-    propagandaCollection: { items: FakeNewsItem[] };
-    taxonomyTermCollection: { items: TaxonomyTerm[] };
-  }>(query, { locale: process.env.NEXT_PUBLIC_LOCALE });
-
-  const dictators: Dictator[] = ret.dictatorCollection.items;
+  const dictators: Dictator[] = content.dictators;
   const dictatorIndexPages = Math.ceil(
     dictators.filter((d) => d.canonicalRanking).length / 10
   );
 
-  const news: FakeNewsItem[] = ret.propagandaCollection.items;
+  const news: FakeNewsItem[] = content.fakeNews;
   const newsIndexPages = Math.ceil(news.length / 10);
 
-  const countries: Country[] = ret.countryCollection.items;
+  const countries: Country[] = content.countries;
   const continents: Continent[] = countries.map((c) => c.continent);
 
-  const classifications: TaxonomyTerm[] = ret.taxonomyTermCollection.items;
+  const classifications: TaxonomyTerm[] = content.taxonomyTerms;
 
   const classificationEntries = classifications.map((c) => {
     return {

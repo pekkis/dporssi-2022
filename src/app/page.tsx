@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/services/metadata";
-import { gql } from "graphql-request";
-import { graphQLClient } from "@/services/graphql";
 import PropagandaTube from "@/components/LazyLoadedPropagandaTube";
 import type { ReactElement } from "react";
 import { Box, Paragraph } from "@/components/ui";
@@ -14,9 +12,10 @@ import { DateTime } from "luxon";
 import { FaAngleDoubleRight } from "react-icons/fa";
 import DictatorGrid from "@/components/dictator/DictatorGrid";
 import ContentBox from "@/components/layout/ContentBox";
-import type { Dictator, FakeNewsHeadline, TubeItem, TubeVideo } from "@/types";
+import type { Dictator } from "@/types";
 import ExtraInfoBox from "@/components/dictator-search/ExtraInfoBox";
 import { createDate } from "@/services/date";
+import { getFrontPage } from "@/services/content";
 
 // Regenerated every 12 hours, as before.
 export const revalidate = 43200;
@@ -25,81 +24,6 @@ export const metadata: Metadata = pageMetadata({
   title: "Tervetuloa",
   path: "/"
 });
-
-type FrontPage = {
-  videos: TubeItem[];
-  propaganda: FakeNewsHeadline[];
-  dictators: Dictator[];
-};
-
-const videosPlusUkraine = (videos: TubeVideo[]): TubeItem[] => {
-  return [
-    {
-      ukraine: true
-    },
-    ...videos
-  ];
-};
-
-const getFrontPage = async (): Promise<FrontPage> => {
-  const query = gql`
-    query FrontPage {
-      dictatorCollection(
-        locale: "fi"
-        limit: 10
-        order: [sys_publishedAt_DESC]
-      ) {
-        items {
-          sys {
-            publishedAt
-            id
-          }
-          name
-          canonicalRanking
-          slug
-          majorStoryUpdateAt
-          primaryImage {
-            width
-            height
-            url
-            description
-            title
-          }
-        }
-      }
-      propagandaCollection(locale: "fi", order: [date_DESC], limit: 5) {
-        items {
-          slug
-          date
-          title
-          sys {
-            id
-          }
-        }
-      }
-      tubeCollection(
-        locale: "fi"
-        where: { featured: true }
-        order: [weight_ASC]
-      ) {
-        items {
-          title
-          featured
-          weight
-          videoId
-        }
-      }
-    }
-  `;
-
-  const res = await graphQLClient.request(query);
-
-  return {
-    propaganda: res.propagandaCollection.items,
-    dictators: res.dictatorCollection.items,
-    videos: videosPlusUkraine(res.tubeCollection.items)
-  };
-};
 
 const PublishedAt = ({ dictator }: { dictator: Dictator }): ReactElement => (
   <ExtraInfoBox>

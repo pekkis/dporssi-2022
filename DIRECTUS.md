@@ -1,6 +1,6 @@
 # Contentful → Directus migration plan
 
-Status: **plan, nothing implemented yet** (2026-10-25). Decisions marked **Open** are the
+Status: **step 1 done** (2026-10-25): the data layer; the rest is a plan. Decisions marked **Open** are the
 maintainer's to make before the step that needs them.
 
 ## Goal
@@ -74,8 +74,9 @@ Directus (content, files)  ──REST──▶  Next.js server components  ─�
   requested `fields`, with no code generation; REST reads are `GET`s, which Next's data cache
   stores and tags for `revalidateTag` (GraphQL `POST`s aren't cached); and REST is Directus's
   primary interface.
-  The 18 GraphQL queries become a typed data layer, `src/services/content.ts`, so the pages
-  stop knowing where content comes from. That also makes the swap one module, not 18 queries.
+  The 18 GraphQL queries now sit in a typed data layer, `src/services/content/` (by topic:
+  dictators, places, classification, fake news, front page, sitemap), so the pages don't know
+  where content comes from. The swap changes those modules, not the pages.
 - **Images through imgproxy** (see below).
 - **Updates show immediately:** a Directus Flow calls a secret-protected
   `/api/revalidate` on create/update/delete, and the site revalidates the affected pages
@@ -154,9 +155,11 @@ dictators, after replacing a portrait):
 
 Each step is its own PR on top of `revive`/`main`, and the site keeps working after each.
 
-1. **Data layer, still on Contentful.** Move the 18 queries into `src/services/content.ts`
-   behind typed functions (`getDictator(slug)`, `getFrontPage()`, …). Pages call these only.
-   No visible change; verified with the screenshot comparison.
+1. **Data layer, still on Contentful. ✅ Done 2026-10-25.** The 18 queries moved into
+   `src/services/content/` behind 18 typed functions (`getDictatorPage(slug)`,
+   `getFrontPage()`, `getFakeNewsPage(page, perPage)`, …); pages import only
+   `@/services/content`. What the URL decides stays in the pages (page numbers, the fake news
+   date check, 404s). No visible change: verified with the screenshot comparison.
 2. **Directus instance and schema.** The container (Directus 12, Postgres 18, Redis 8, like
    cms.pekkis.eu), the collections above, public read permissions, the schema snapshot in git.
 3. **Migration script** (`scripts/contentful-to-directus.ts`, run by hand, idempotent):

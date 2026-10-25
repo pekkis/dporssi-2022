@@ -6,13 +6,11 @@ import { pageMetadata } from "@/services/metadata";
 import { Box } from "@/components/ui";
 import { sprinkles } from "@/styles/sprinkles.css";
 import Paginator from "@/components/Paginator";
-import { FakeNewsItem } from "@/types";
 import SectionHeading from "@/components/SectionHeading";
-import { gql } from "graphql-request";
-import { graphQLClient } from "@/services/graphql";
 import PropagandaLight from "@/components/PropagandaLight";
 import ContentBox from "@/components/layout/ContentBox";
 import { pageParam } from "@/services/params";
+import { getFakeNewsPage } from "@/services/content";
 
 const postsPerPage = 10;
 
@@ -25,38 +23,14 @@ const getPage = cache(async (page: string) => {
     return undefined;
   }
 
-  const query = gql`
-    query NewsIndexPage($locale: String!, $skip: Int!) {
-      propagandaCollection(
-        locale: $locale
-        limit: 10
-        skip: $skip
-        order: [date_DESC]
-      ) {
-        total
-        items {
-          sys {
-            id
-          }
-          date
-          slug
-          title
-          description
-        }
-      }
-    }
-  `;
+  const res = await getFakeNewsPage(currentPage, postsPerPage);
 
-  const res = await graphQLClient.request<{
-    propagandaCollection: { total: number; items: FakeNewsItem[] };
-  }>(query, { locale: "fi", skip: (currentPage - 1) * postsPerPage });
-
-  const numPages = Math.ceil(res.propagandaCollection.total / postsPerPage);
+  const numPages = Math.ceil(res.total / postsPerPage);
   if (numPages < currentPage) {
     return undefined;
   }
 
-  return { fakeNews: res.propagandaCollection.items, currentPage, numPages };
+  return { fakeNews: res.items, currentPage, numPages };
 });
 
 export async function generateStaticParams(): Promise<Params[]> {
